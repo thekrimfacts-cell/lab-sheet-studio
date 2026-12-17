@@ -1,0 +1,2589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lab Sheet Studio — Experiment &amp; Output PDF Generator</title>
+
+  <!-- Google Fonts: Inter for UI, Carlito as metric-compatible Calibri fallback -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- html2canvas & jsPDF for high-resolution A4 PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+
+  <style>
+    /* ============================================================
+       RESET & DESIGN TOKENS
+       ============================================================ */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg-app: #f1f5f9;
+      --bg-sidebar: #f8fafc;
+      --bg-preview: #e2e8f0;
+      --bg-surface: #ffffff;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --text-subtle: #94a3b8;
+      --indigo: #4f46e5;
+      --indigo-hover: #4338ca;
+      --indigo-soft: #eef2ff;
+      --indigo-border: #c7d2fe;
+      --emerald: #059669;
+      --emerald-soft: #ecfdf5;
+      --emerald-border: #a7f3d0;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --rose: #e11d48;
+      --rose-soft: #fff1f2;
+      --radius-sm: 8px;
+      --radius-md: 10px;
+      --radius-lg: 12px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-paper: 0 12px 32px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: 'Segoe UI', 'Inter', Arial, sans-serif;
+      color: var(--text-main);
+      background: var(--bg-app);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ============================================================
+       APP SHELL (FIXED HEADER + 2-COLUMN WORKSPACE)
+       ============================================================ */
+    .app-shell {
+      display: grid;
+      grid-template-rows: 64px minmax(0, 1fr);
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    /* TOP BAR */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 20px;
+      height: 64px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+      min-width: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex-shrink: 0;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--text-main);
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .brand-subtitle {
+      margin: 0;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* BUTTONS */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: #334155;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.08s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #f8fafc;
+      border-color: var(--border-strong);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-ghost {
+      background: #f1f5f9;
+      border-color: transparent;
+      color: #334155;
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: #e2e8f0;
+    }
+
+    .btn-indigo-soft {
+      background: var(--indigo-soft);
+      border-color: var(--indigo-border);
+      color: var(--indigo-hover);
+    }
+
+    .btn-indigo-soft:hover:not(:disabled) {
+      background: #e0e7ff;
+    }
+
+    .btn-emerald-soft {
+      background: var(--emerald-soft);
+      border-color: var(--emerald-border);
+      color: var(--emerald);
+    }
+
+    .btn-emerald-soft:hover:not(:disabled) {
+      background: #d1fae5;
+    }
+
+    .btn-primary {
+      background: var(--indigo);
+      border-color: var(--indigo);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--indigo-hover);
+      border-color: var(--indigo-hover);
+    }
+
+    .btn-sm {
+      padding: 5px 9px;
+      font-size: 11.5px;
+      border-radius: 7px;
+      font-weight: 600;
+    }
+
+    .btn-danger-hover:hover:not(:disabled) {
+      background: var(--rose-soft);
+      color: var(--rose);
+      border-color: #fecdd3;
+    }
+
+    /* ============================================================
+       WORKSPACE (STRICT 2-COLUMN GRID)
+       ============================================================ */
+    .workspace {
+      display: grid;
+      grid-template-columns: 420px minmax(0, 1fr);
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--bg-app);
+    }
+
+    /* LEFT SIDEBAR: STRICT VERTICAL STACK */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 16px;
+      height: 100%;
+      min-height: 0;
+      min-width: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+    }
+
+    /* EVERY CARD MUST NEVER SHRINK OR LINE UP HORIZONTALLY */
+    .card {
+      flex: 0 0 auto;
+      width: 100%;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .card-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .card-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin: 0;
+      line-height: 1.3;
+    }
+
+    .card-subtitle {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin: 0;
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: var(--text-muted);
+      white-space: nowrap;
+      line-height: 1.4;
+    }
+
+    .badge-emerald {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border: 1px solid var(--emerald-border);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      font-size: 10px;
+    }
+
+    .badge-amber {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid #fcd34d;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      font-size: 10px;
+    }
+
+    .badge-indigo {
+      background: var(--indigo-soft);
+      color: var(--indigo);
+    }
+
+    .icon-box {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .icon-box-emerald {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+    }
+
+    .icon-box-indigo {
+      background: var(--indigo-soft);
+      color: var(--indigo);
+    }
+
+    /* INPUTS & TEXTAREAS */
+    .field-label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #475569;
+      margin-bottom: 4px;
+    }
+
+    .input,
+    .textarea,
+    .select {
+      width: 100%;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text-main);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input:focus,
+    .textarea:focus,
+    .select:focus {
+      border-color: var(--indigo);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+    }
+
+    .input:disabled {
+      background: #f1f5f9;
+      color: #64748b;
+      cursor: not-allowed;
+    }
+
+    .textarea {
+      resize: vertical;
+      line-height: 1.45;
+      min-height: 74px;
+    }
+
+    /* STEPPER */
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .stepper-btn {
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: #f8fafc;
+      color: var(--text-main);
+      font-size: 18px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease;
+    }
+
+    .stepper-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .stepper-input {
+      text-align: center;
+      font-size: 16px;
+      font-weight: 700;
+      height: 38px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* CODE EDITOR */
+    .code-toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .code-editor {
+      width: 100%;
+      min-height: 210px;
+      resize: vertical;
+      background: #0f172a;
+      color: #e2e8f0;
+      border: 1px solid #1e293b;
+      border-radius: var(--radius-md);
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+      outline: none;
+      tab-size: 2;
+    }
+
+    .code-editor:focus {
+      border-color: var(--indigo);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.22);
+    }
+
+    .code-options {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: #334155;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-row-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 500;
+    }
+
+    .check-row input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--indigo);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .code-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      font-size: 10.5px;
+      font-family: inherit;
+      background: #f1f5f9;
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      color: #334155;
+    }
+
+    /* COLLAPSIBLE CARDS */
+    .collapse-trigger {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .collapse-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .collapse-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .chevron {
+      width: 18px;
+      height: 18px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: transform 0.2s ease;
+    }
+
+    .card.is-open .chevron {
+      transform: rotate(180deg);
+    }
+
+    .collapse-body {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .card.is-open .collapse-body {
+      display: flex;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .inline-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* SAVED HISTORY LIST */
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .history-item:hover {
+      border-color: var(--indigo-border);
+      background: var(--indigo-soft);
+    }
+
+    .history-load-btn {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      padding: 0;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .history-exp {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .history-prob {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-del-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .history-del-btn:hover {
+      background: var(--rose-soft);
+      color: var(--rose);
+    }
+
+    .history-empty {
+      font-size: 12px;
+      color: var(--text-subtle);
+      text-align: center;
+      padding: 10px 6px;
+      margin: 0;
+    }
+
+    /* ============================================================
+       RIGHT PREVIEW PANE
+       ============================================================ */
+    .preview-pane {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+      min-width: 0;
+      overflow: hidden;
+      background: var(--bg-preview);
+    }
+
+    .preview-toolbar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 18px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .segmented {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--text-main);
+    }
+
+    .seg-btn.is-active {
+      background: var(--indigo);
+      color: #ffffff;
+      box-shadow: 0 1px 2px rgba(79, 70, 229, 0.25);
+    }
+
+    .filename-pill {
+      font-size: 11.5px;
+      color: #475569;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      max-width: 340px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .preview-viewport {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+      padding: 24px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 24px;
+    }
+
+    .sheet-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .sheet-slot.is-hidden {
+      display: none;
+    }
+
+    .sheet-caption {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #475569;
+    }
+
+    .scale-box {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    /* ============================================================
+       A4 SHEET 1: LAB EXPERIMENT DOCUMENT (794px x 1123px)
+       ============================================================ */
+    .a4-lab {
+      width: 794px;
+      height: 1123px;
+      min-height: 1123px;
+      padding: 64px 72px;
+      background: #ffffff;
+      color: #000000;
+      box-shadow: var(--shadow-paper);
+      transform-origin: top left;
+      overflow: hidden;
+    }
+
+    .a4-lab.is-multipage {
+      height: auto;
+      overflow: visible;
+    }
+
+    .a4-lab-inner {
+      width: 100%;
+      transform-origin: top left;
+    }
+
+    .lab-title {
+      font-family: 'Times New Roman', Times, serif;
+      font-size: 18pt;
+      font-weight: 700;
+      text-align: center;
+      color: #000000;
+      margin: 0;
+      line-height: 1.2;
+    }
+
+    .lab-problem {
+      font-family: 'Calibri', 'Carlito', 'Segoe UI', sans-serif;
+      font-size: 14pt;
+      font-weight: 700;
+      text-align: left;
+      color: #000000;
+      margin: 12px 0 0 0;
+      line-height: 1.32;
+      word-break: break-word;
+    }
+
+    .lab-student {
+      font-family: 'Calibri', 'Carlito', 'Segoe UI', sans-serif;
+      font-size: 13.5pt;
+      font-weight: 400;
+      text-align: left;
+      color: #000000;
+      margin-top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .lab-student p {
+      margin: 0;
+      line-height: 1.22;
+      white-space: pre-wrap;
+    }
+
+    .lab-code {
+      font-family: 'Aptos', 'Calibri', 'Carlito', 'Inter', sans-serif;
+      font-size: 14pt;
+      font-weight: 400;
+      text-align: left;
+      color: #000000;
+      margin: 20px 0 0 0;
+      line-height: 1.28;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    /* ============================================================
+       A4 SHEET 2: CHROME-STYLE BROWSER WEB OUTPUT (794px x 1123px)
+       ============================================================ */
+    .a4-output {
+      width: 794px;
+      height: 1123px;
+      background: #ffffff;
+      color: #000000;
+      box-shadow: var(--shadow-paper);
+      transform-origin: top left;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .out-header {
+      padding: 20px 32px 0 32px;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 10.67px; /* 8pt */
+      line-height: 1.2;
+      color: #000000;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .out-header-time {
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .out-header-title {
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 420px;
+    }
+
+    .out-body {
+      flex: 1 1 auto;
+      padding: 26px 46px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    /* Standard Chrome User-Agent typography for rendered HTML */
+    .browser-render-root {
+      font-family: 'Times New Roman', Times, serif;
+      font-size: 16px;
+      line-height: 1.35;
+      color: #000000;
+      background: #ffffff;
+    }
+    .browser-render-root h1 { font-size: 2em; font-weight: bold; margin: 0.67em 0; }
+    .browser-render-root h2 { font-size: 1.5em; font-weight: bold; margin: 0.83em 0; }
+    .browser-render-root h3 { font-size: 1.17em; font-weight: bold; margin: 1em 0; }
+    .browser-render-root h4 { font-size: 1em; font-weight: bold; margin: 1.33em 0; }
+    .browser-render-root h5 { font-size: 0.83em; font-weight: bold; margin: 1.67em 0; }
+    .browser-render-root h6 { font-size: 0.67em; font-weight: bold; margin: 2.33em 0; }
+    .browser-render-root p { margin: 1em 0; font-size: 16px; }
+    .browser-render-root ul { list-style: disc; margin: 1em 0; padding-left: 40px; }
+    .browser-render-root ol { list-style: decimal; margin: 1em 0; padding-left: 40px; }
+    .browser-render-root li { margin: 0.2em 0; }
+    .browser-render-root a { color: #0000ee; text-decoration: underline; }
+    .browser-render-root table { border-collapse: separate; border-spacing: 2px; border-color: grey; }
+    .browser-render-root th, .browser-render-root td { padding: 2px 4px; }
+    .browser-render-root th { font-weight: bold; text-align: center; }
+    .browser-render-root hr { border: 0; border-top: 1px solid #888; margin: 0.5em 0; }
+    .browser-render-root pre { font-family: monospace; white-space: pre; margin: 1em 0; }
+    .browser-render-root code { font-family: monospace; }
+    .browser-render-root blockquote { margin: 1em 40px; }
+    .browser-render-root b, .browser-render-root strong { font-weight: bold; }
+    .browser-render-root i, .browser-render-root em { font-style: italic; }
+
+    .out-footer {
+      padding: 0 32px 18px 32px;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 10.67px; /* 8pt */
+      line-height: 1.2;
+      color: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-shrink: 0;
+    }
+
+    .out-footer-url {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .out-footer-page {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* ============================================================
+       SCROLLBARS & TOASTS
+       ============================================================ */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    .toast-container {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 10px 14px;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      animation: toastIn 0.2s ease-out;
+    }
+
+    .toast-success { background: #065f46; }
+    .toast-error { background: #9f1239; }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* ============================================================
+       RESPONSIVE BREAKPOINT (<= 960px)
+       ============================================================ */
+    @media (max-width: 960px) {
+      html, body {
+        height: auto;
+        overflow: auto;
+      }
+
+      .app-shell {
+        display: flex;
+        flex-direction: column;
+        height: auto;
+        width: 100%;
+        overflow: visible;
+      }
+
+      .topbar {
+        height: auto;
+        padding: 12px 16px;
+        flex-wrap: wrap;
+      }
+
+      .topbar-actions {
+        flex-wrap: wrap;
+      }
+
+      .workspace {
+        grid-template-columns: 1fr;
+        height: auto;
+        overflow: visible;
+      }
+
+      .sidebar {
+        height: auto;
+        overflow: visible;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .preview-pane {
+        height: auto;
+        overflow: visible;
+      }
+
+      .preview-viewport {
+        min-height: 540px;
+      }
+    }
+
+    /* ============================================================
+       PRINT STYLES (CRISP VECTOR PDF)
+       ============================================================ */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 0;
+      }
+
+      html, body {
+        height: auto !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+      }
+
+      .app-shell,
+      .workspace,
+      .preview-pane,
+      .preview-viewport {
+        display: block !important;
+        height: auto !important;
+        width: auto !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+      }
+
+      .no-print,
+      .topbar,
+      .sidebar,
+      .preview-toolbar,
+      .sheet-caption,
+      .toast-container {
+        display: none !important;
+      }
+
+      .sheet-slot {
+        display: block !important;
+        page-break-after: always;
+      }
+
+      .sheet-slot.is-hidden {
+        display: none !important;
+      }
+
+      .sheet-slot:last-child {
+        page-break-after: auto;
+      }
+
+      .scale-box {
+        width: auto !important;
+        height: auto !important;
+      }
+
+      .a4-lab,
+      .a4-output {
+        transform: none !important;
+        box-shadow: none !important;
+        margin: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ============================================================
+         FIXED 64px TOP BAR
+         ============================================================ -->
+    <header class="topbar no-print">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">Lab Sheet Studio</h1>
+          <p class="brand-subtitle">Lab Experiment &amp; Browser Output PDF Generator</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-save" type="button" class="btn btn-ghost" title="Save experiment to history">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+          </svg>
+          <span>Save</span>
+        </button>
+
+        <button id="btn-word" type="button" class="btn" title="Export editable Word (.doc) file">
+          <svg width="15" height="15" fill="none" stroke="#4f46e5" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span>Word (.doc)</span>
+        </button>
+
+        <button id="btn-print" type="button" class="btn" title="Print active preview">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          <span>Print</span>
+        </button>
+
+        <button id="btn-lab-pdf" type="button" class="btn btn-indigo-soft">
+          <span>Lab PDF</span>
+        </button>
+
+        <button id="btn-output-pdf" type="button" class="btn btn-emerald-soft">
+          <span>Output PDF</span>
+        </button>
+
+        <button id="btn-both-pdf" type="button" class="btn btn-primary">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Download Both PDFs</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ============================================================
+         2-COLUMN WORKSPACE
+         ============================================================ -->
+    <div class="workspace">
+      <!-- FIRST COLUMN: STRICTLY VERTICAL SIDEBAR -->
+      <aside class="sidebar no-print">
+
+        <!-- Card 1: Experiment Number -->
+        <section class="card">
+          <div class="card-header">
+            <label for="input-exp-num" class="card-label">Experiment Number</label>
+            <span class="badge">Times New Roman 18pt Bold</span>
+          </div>
+          <div class="stepper">
+            <button id="btn-dec-exp" type="button" class="stepper-btn" aria-label="Decrease experiment number">&minus;</button>
+            <input id="input-exp-num" type="number" min="1" value="1" class="input stepper-input" />
+            <button id="btn-inc-exp" type="button" class="stepper-btn" aria-label="Increase experiment number">+</button>
+          </div>
+        </section>
+
+        <!-- Card 2: Problem Statement -->
+        <section class="card">
+          <div class="card-header">
+            <label for="input-problem" class="card-label">Problem Statement</label>
+            <span class="badge">Calibri 14pt Bold</span>
+          </div>
+          <textarea id="input-problem" rows="3" class="textarea" placeholder="Enter the lab experiment problem statement..."></textarea>
+        </section>
+
+        <!-- Card 3: Program Code -->
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <label for="input-code" class="card-label">Program Code</label>
+              <span id="code-line-count" class="badge badge-indigo">0 lines</span>
+            </div>
+            <div class="code-toolbar-actions">
+              <button id="btn-sample" type="button" class="btn btn-sm btn-ghost">Sample</button>
+              <button id="btn-paste" type="button" class="btn btn-sm btn-indigo-soft">Paste</button>
+              <button id="btn-clear" type="button" class="btn btn-sm btn-ghost btn-danger-hover">Clear</button>
+            </div>
+          </div>
+          <textarea id="input-code" class="code-editor" spellcheck="false" placeholder="Paste or type your HTML / program code here..."></textarea>
+          <div class="code-options">
+            <label class="check-row">
+              <span class="check-row-left">
+                <input id="chk-remove-blanks" type="checkbox" checked />
+                <span>Remove blank lines between code</span>
+              </span>
+              <span id="blanks-removed-badge" class="badge">Active</span>
+            </label>
+            <label class="check-row">
+              <span class="check-row-left">
+                <input id="chk-auto-fit" type="checkbox" checked />
+                <span>Auto-fit everything onto 1 A4 page</span>
+              </span>
+              <span id="fit-size-badge" class="badge badge-emerald">14pt</span>
+            </label>
+          </div>
+          <div class="code-footer">
+            <span>Tip: Press <kbd class="kbd">Tab</kbd> to indent with 2 spaces.</span>
+            <span id="code-font-summary">Aptos 14pt</span>
+          </div>
+        </section>
+
+        <!-- Card 4: Student Details (Collapsible, default collapsed) -->
+        <section id="card-student" class="card">
+          <button id="toggle-student-card" type="button" class="collapse-trigger" aria-expanded="false">
+            <div class="collapse-meta">
+              <span id="student-lock-icon" class="icon-box icon-box-emerald" aria-hidden="true">
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+              </span>
+              <div class="collapse-text">
+                <div class="card-title-group">
+                  <span class="card-label">Student Details</span>
+                  <span id="student-status-badge" class="badge badge-emerald">LOCKED</span>
+                </div>
+                <p id="student-summary" class="card-subtitle">Krishna mittal &middot; IT1203 &middot; FY &ndash; IT SEC &ndash; B 2</p>
+              </div>
+            </div>
+            <svg class="chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          <div class="collapse-body">
+            <div class="inline-row">
+              <button id="btn-toggle-lock" type="button" class="btn btn-sm btn-indigo-soft">Unlock to Edit</button>
+              <button id="btn-reset-student" type="button" class="btn btn-sm btn-ghost">Reset Default</button>
+            </div>
+            <div>
+              <label for="input-student-name" class="field-label">Name</label>
+              <input id="input-student-name" type="text" class="input" disabled />
+            </div>
+            <div>
+              <label for="input-student-roll" class="field-label">Roll No</label>
+              <input id="input-student-roll" type="text" class="input" disabled />
+            </div>
+            <div>
+              <label for="input-student-class" class="field-label">Class</label>
+              <input id="input-student-class" type="text" class="input" disabled />
+            </div>
+          </div>
+        </section>
+
+        <!-- Card 5: Output PDF Settings (Collapsible, default collapsed) -->
+        <section id="card-output-settings" class="card">
+          <button id="toggle-output-card" type="button" class="collapse-trigger" aria-expanded="false">
+            <div class="collapse-meta">
+              <span class="icon-box icon-box-indigo" aria-hidden="true">
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </span>
+              <div class="collapse-text">
+                <span class="card-label">Output PDF Settings</span>
+                <p class="card-subtitle">Chrome Print Header &amp; Footer URL</p>
+              </div>
+            </div>
+            <svg class="chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          <div class="collapse-body">
+            <div>
+              <label for="input-base-path" class="field-label">Base File Path</label>
+              <input id="input-base-path" type="text" class="input" />
+            </div>
+            <div class="grid-2">
+              <div>
+                <label for="input-file-ext" class="field-label">File Extension</label>
+                <select id="input-file-ext" class="select">
+                  <option value=".mhtml">.mhtml</option>
+                  <option value=".html">.html</option>
+                </select>
+              </div>
+              <div>
+                <label for="input-page-label" class="field-label">Page Number Label</label>
+                <input id="input-page-label" type="text" class="input" value="1/1" />
+              </div>
+            </div>
+            <div>
+              <label for="input-time-mode" class="field-label">Timestamp Mode</label>
+              <select id="input-time-mode" class="select">
+                <option value="current">Current Date &amp; Time</option>
+                <option value="custom">Custom Timestamp</option>
+              </select>
+            </div>
+            <div id="custom-time-wrap" style="display: none;">
+              <label for="input-custom-time" class="field-label">Custom Timestamp</label>
+              <input id="input-custom-time" type="text" class="input" placeholder="e.g. 12/17/26, 6:40 PM" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Card 6: Saved History -->
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="card-label" style="text-transform: uppercase; letter-spacing: 0.04em; font-size: 11.5px;">Saved History</span>
+              <span id="history-count" class="badge badge-indigo">0</span>
+            </div>
+            <div class="code-toolbar-actions">
+              <button id="btn-new-exp" type="button" class="btn btn-sm btn-ghost">+ New</button>
+              <button id="btn-save-current" type="button" class="btn btn-sm btn-indigo-soft">Save Current</button>
+            </div>
+          </div>
+          <div id="history-list" class="history-list">
+            <p class="history-empty">No saved experiments yet. Click "Save Current" to store one.</p>
+          </div>
+        </section>
+      </aside>
+
+      <!-- SECOND COLUMN: PREVIEW PANE -->
+      <main class="preview-pane">
+        <div class="preview-toolbar no-print">
+          <div class="segmented" role="tablist" aria-label="Preview view mode">
+            <button type="button" class="seg-btn is-active" data-view="lab">Lab Sheet</button>
+            <button type="button" class="seg-btn" data-view="output">Web Output</button>
+            <button type="button" class="seg-btn" data-view="both">Side-by-Side</button>
+          </div>
+
+          <div class="toolbar-right">
+            <span id="filename-pill" class="filename-pill" title="Export filenames">Experiment_1.pdf &amp; My First Web Page.pdf</span>
+            <div class="segmented" role="group" aria-label="Zoom level">
+              <button type="button" class="seg-btn is-active" data-zoom="fit">Fit</button>
+              <button type="button" class="seg-btn" data-zoom="0.75">75%</button>
+              <button type="button" class="seg-btn" data-zoom="1">100%</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="preview-viewport" class="preview-viewport">
+          <!-- Sheet 1: Lab Experiment Document -->
+          <div id="slot-lab" class="sheet-slot">
+            <div class="sheet-caption">
+              <span>Lab Sheet &mdash; <span id="cap-lab-file">Experiment_1.pdf</span></span>
+              <span id="cap-lab-meta">A4 &middot; 1 Page &middot; 14pt</span>
+            </div>
+            <div id="scale-lab" class="scale-box">
+              <article id="a4-lab" class="a4-lab">
+                <div id="a4-lab-inner" class="a4-lab-inner">
+                  <h1 id="preview-lab-title" class="lab-title">Experiment : 1</h1>
+                  <p id="preview-lab-problem" class="lab-problem"></p>
+                  <div id="preview-lab-student" class="lab-student">
+                    <p id="preview-student-name"></p>
+                    <p id="preview-student-roll"></p>
+                    <p id="preview-student-class"></p>
+                  </div>
+                  <pre id="preview-lab-code" class="lab-code"></pre>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Sheet 2: Browser Web Output -->
+          <div id="slot-output" class="sheet-slot is-hidden">
+            <div class="sheet-caption">
+              <span>Web Output &mdash; <span id="cap-output-file">My First Web Page.pdf</span></span>
+              <button id="btn-open-tab" type="button" class="btn btn-sm">Open in Browser Tab</button>
+            </div>
+            <div id="scale-output" class="scale-box">
+              <article id="a4-output" class="a4-output">
+                <div class="out-header">
+                  <span id="out-header-time" class="out-header-time"></span>
+                  <span id="out-header-title" class="out-header-title"></span>
+                  <span></span>
+                </div>
+                <div class="out-body">
+                  <div id="browser-render-root" class="browser-render-root"></div>
+                </div>
+                <div class="out-footer">
+                  <span id="out-footer-url" class="out-footer-url"></span>
+                  <span id="out-footer-page" class="out-footer-page">1/1</span>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container no-print" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // DEFAULTS & STORAGE KEYS
+      // ============================================================
+      const A4_W = 794;
+      const A4_H = 1123;
+
+      const DEFAULTS = {
+        expNum: '1',
+        problem: 'Create a webpage using structure tags to display a sample message',
+        code: `<html>
+<head>
+  <title>My First Web Page</title>
+</head>
+<body>
+  <h1>Welcome to Web Application Development</h1>
+  <p>This is my first HTML page. Hello, World!</p>
+</body>
+</html>`,
+        student: {
+          name: 'Krishna mittal',
+          roll: 'IT1203',
+          classSec: 'FY \u2013 IT SEC \u2013 B 2'
+        },
+        output: {
+          basePath: 'file:///C:/Users/Krishna Mittal/Downloads/HTML/',
+          ext: '.mhtml',
+          timeMode: 'current',
+          customTime: '',
+          pageLabel: '1/1'
+        },
+        prefs: {
+          removeBlanks: true,
+          autoFit: true
+        }
+      };
+
+      const BASE_LAYOUT = {
+        padY: 64,
+        padX: 72,
+        titlePt: 18,
+        problemPt: 14,
+        problemMt: 12,
+        problemLh: 1.32,
+        studentPt: 13.5,
+        studentMt: 18,
+        studentGap: 6,
+        codePt: 14,
+        codeLh: 1.28,
+        codeMt: 20,
+        scale: 1
+      };
+
+      const KEYS = {
+        DRAFT: 'lss_v2_draft',
+        STUDENT: 'lss_v2_student',
+        OUTPUT: 'lss_v2_output',
+        HISTORY: 'lss_v2_history',
+        PREFS: 'lss_v3_prefs'
+      };
+
+      // ============================================================
+      // DOM REFERENCES
+      // ============================================================
+      const $ = (id) => document.getElementById(id);
+
+      const el = {
+        expNum: $('input-exp-num'),
+        btnDecExp: $('btn-dec-exp'),
+        btnIncExp: $('btn-inc-exp'),
+        problem: $('input-problem'),
+        code: $('input-code'),
+        lineCount: $('code-line-count'),
+        btnSample: $('btn-sample'),
+        btnPaste: $('btn-paste'),
+        btnClear: $('btn-clear'),
+        chkRemoveBlanks: $('chk-remove-blanks'),
+        chkAutoFit: $('chk-auto-fit'),
+        blanksRemovedBadge: $('blanks-removed-badge'),
+        fitSizeBadge: $('fit-size-badge'),
+        codeFontSummary: $('code-font-summary'),
+
+        // Student Card
+        cardStudent: $('card-student'),
+        toggleStudentCard: $('toggle-student-card'),
+        studentLockIcon: $('student-lock-icon'),
+        studentStatusBadge: $('student-status-badge'),
+        studentSummary: $('student-summary'),
+        btnToggleLock: $('btn-toggle-lock'),
+        btnResetStudent: $('btn-reset-student'),
+        studentName: $('input-student-name'),
+        studentRoll: $('input-student-roll'),
+        studentClass: $('input-student-class'),
+
+        // Output Settings Card
+        cardOutput: $('card-output-settings'),
+        toggleOutputCard: $('toggle-output-card'),
+        basePath: $('input-base-path'),
+        fileExt: $('input-file-ext'),
+        pageLabel: $('input-page-label'),
+        timeMode: $('input-time-mode'),
+        customTimeWrap: $('custom-time-wrap'),
+        customTime: $('input-custom-time'),
+
+        // History
+        historyList: $('history-list'),
+        historyCount: $('history-count'),
+        btnNewExp: $('btn-new-exp'),
+        btnSaveCurrent: $('btn-save-current'),
+        btnSave: $('btn-save'),
+
+        // Toolbar & Preview
+        viewBtns: document.querySelectorAll('[data-view]'),
+        zoomBtns: document.querySelectorAll('[data-zoom]'),
+        filenamePill: $('filename-pill'),
+        viewport: $('preview-viewport'),
+        slotLab: $('slot-lab'),
+        slotOutput: $('slot-output'),
+        capLabFile: $('cap-lab-file'),
+        capLabMeta: $('cap-lab-meta'),
+        capOutputFile: $('cap-output-file'),
+        scaleLab: $('scale-lab'),
+        scaleOutput: $('scale-output'),
+        a4Lab: $('a4-lab'),
+        a4LabInner: $('a4-lab-inner'),
+        a4Output: $('a4-output'),
+        btnOpenTab: $('btn-open-tab'),
+
+        // Lab preview nodes
+        previewLabTitle: $('preview-lab-title'),
+        previewLabProblem: $('preview-lab-problem'),
+        previewLabStudent: $('preview-lab-student'),
+        previewStudentName: $('preview-student-name'),
+        previewStudentRoll: $('preview-student-roll'),
+        previewStudentClass: $('preview-student-class'),
+        previewLabCode: $('preview-lab-code'),
+
+        // Output preview nodes
+        outHeaderTime: $('out-header-time'),
+        outHeaderTitle: $('out-header-title'),
+        browserRenderRoot: $('browser-render-root'),
+        outFooterUrl: $('out-footer-url'),
+        outFooterPage: $('out-footer-page'),
+
+        // Export buttons
+        btnWord: $('btn-word'),
+        btnPrint: $('btn-print'),
+        btnLabPdf: $('btn-lab-pdf'),
+        btnOutputPdf: $('btn-output-pdf'),
+        btnBothPdf: $('btn-both-pdf'),
+
+        toasts: $('toast-container')
+      };
+
+      let state = {
+        viewMode: 'lab', // 'lab' | 'output' | 'both'
+        zoomMode: 'fit', // 'fit' | '0.75' | '1'
+        studentLocked: true,
+        history: [],
+        fitMetrics: { ...BASE_LAYOUT }
+      };
+
+      // ============================================================
+      // TOASTS
+      // ============================================================
+      function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        toast.className = 'toast' + (type === 'success' ? ' toast-success' : type === 'error' ? ' toast-error' : '');
+        toast.textContent = message;
+        el.toasts.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 2800);
+      }
+
+      // ============================================================
+      // HELPERS
+      // ============================================================
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function sanitizeFilename(name, fallback) {
+        const cleaned = String(name || '').trim().replace(/[\\/:*?"<>|]/g, '_');
+        return cleaned || fallback;
+      }
+
+      function extractHtmlTitle(codeStr, expNum) {
+        const match = String(codeStr || '').match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        if (match && match[1].trim()) {
+          return match[1].trim().replace(/\s+/g, ' ');
+        }
+        return `Experiment ${expNum}`;
+      }
+
+      function formatChromeTimestamp(date = new Date()) {
+        const m = date.getMonth() + 1;
+        const d = date.getDate();
+        const yy = String(date.getFullYear()).slice(-2);
+        let h = date.getHours();
+        const min = String(date.getMinutes()).padStart(2, '0');
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        return `${m}/${d}/${yy}, ${h}:${min} ${ampm}`;
+      }
+
+      function cleanProgramCode(rawCode, removeBlanks) {
+        const normalized = String(rawCode || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        const rawLines = normalized.split('\n');
+        if (!removeBlanks) {
+          const trimmed = normalized.replace(/^\s*\n/, '').replace(/\n\s*$/, '');
+          return {
+            text: trimmed,
+            keptLines: trimmed ? trimmed.split('\n').length : 0,
+            removedCount: 0
+          };
+        }
+        const cleanedLines = [];
+        let removedCount = 0;
+        for (let i = 0; i < rawLines.length; i++) {
+          const line = rawLines[i].replace(/[ \t]+$/g, '');
+          if (line.trim().length === 0) {
+            removedCount++;
+          } else {
+            cleanedLines.push(line);
+          }
+        }
+        return {
+          text: cleanedLines.join('\n'),
+          keptLines: cleanedLines.length,
+          removedCount
+        };
+      }
+
+      function getSafeHtmlFragment(rawCode) {
+        try {
+          const parser = new DOMParser();
+          const doc = parser.parseFromString(rawCode || '', 'text/html');
+
+          doc.querySelectorAll('script, meta, link, title, noscript').forEach(node => node.remove());
+
+          const scopedStyles = [];
+          doc.querySelectorAll('style').forEach(styleEl => {
+            const css = styleEl.textContent || '';
+            const scoped = css.replace(/(^|\})\s*([^{}]+)\{/g, (match, brace, selector) => {
+              const sel = selector.trim();
+              if (!sel || sel.startsWith('@')) return match;
+              const prefixed = sel
+                .split(',')
+                .map(s => {
+                  const t = s.trim();
+                  if (t === 'body' || t === 'html') return '.browser-render-root';
+                  return `.browser-render-root ${t}`;
+                })
+                .join(', ');
+              return `${brace} ${prefixed} {`;
+            });
+            scopedStyles.push(scoped);
+            styleEl.remove();
+          });
+
+          const bodyHtml = doc.body ? doc.body.innerHTML : '';
+          return (scopedStyles.length ? `<style>${scopedStyles.join('\n')}</style>` : '') + bodyHtml;
+        } catch (err) {
+          return `<p>${escapeHtml(rawCode)}</p>`;
+        }
+      }
+
+      function getMeta() {
+        const expNum = el.expNum.value.trim() || '1';
+        const title = extractHtmlTitle(el.code.value, expNum);
+        const labFilename = `Experiment_${sanitizeFilename(expNum, '1')}.pdf`;
+        const outputFilename = `${sanitizeFilename(title, `Experiment_${expNum}`)}.pdf`;
+        const timestamp = el.timeMode.value === 'custom' && el.customTime.value.trim()
+          ? el.customTime.value.trim()
+          : formatChromeTimestamp();
+        let basePath = el.basePath.value.trim() || DEFAULTS.output.basePath;
+        if (!basePath.endsWith('/')) basePath += '/';
+        const ext = el.fileExt.value || '.mhtml';
+        const url = `${basePath}${title}${ext}`;
+        const pageLabel = el.pageLabel.value.trim() || '1/1';
+        return { expNum, title, labFilename, outputFilename, timestamp, url, pageLabel };
+      }
+
+      // ============================================================
+      // 1-PAGE A4 AUTO-FIT ENGINE
+      // ============================================================
+      function applyLabLayoutToNode(labEl, cfg, autoFit) {
+        const innerEl = labEl.querySelector('.a4-lab-inner');
+        const titleEl = labEl.querySelector('.lab-title');
+        const problemEl = labEl.querySelector('.lab-problem');
+        const studentEl = labEl.querySelector('.lab-student');
+        const codeEl = labEl.querySelector('.lab-code');
+
+        labEl.classList.toggle('is-multipage', !autoFit);
+        labEl.style.padding = `${cfg.padY}px ${cfg.padX}px`;
+
+        if (titleEl) {
+          titleEl.style.fontSize = `${cfg.titlePt}pt`;
+        }
+        if (problemEl) {
+          problemEl.style.fontSize = `${cfg.problemPt}pt`;
+          problemEl.style.marginTop = `${cfg.problemMt}px`;
+          problemEl.style.lineHeight = String(cfg.problemLh);
+        }
+        if (studentEl) {
+          studentEl.style.fontSize = `${cfg.studentPt}pt`;
+          studentEl.style.marginTop = `${cfg.studentMt}px`;
+          studentEl.style.gap = `${cfg.studentGap}px`;
+        }
+        if (codeEl) {
+          codeEl.style.fontSize = `${cfg.codePt}pt`;
+          codeEl.style.lineHeight = String(cfg.codeLh);
+          codeEl.style.marginTop = `${cfg.codeMt}px`;
+        }
+        if (innerEl) {
+          if (cfg.scale < 0.999) {
+            innerEl.style.transform = `scale(${cfg.scale})`;
+            innerEl.style.width = `${(100 / cfg.scale).toFixed(3)}%`;
+          } else {
+            innerEl.style.transform = 'none';
+            innerEl.style.width = '100%';
+          }
+        }
+      }
+
+      function computeAndApplyFit(labEl) {
+        const autoFit = el.chkAutoFit.checked;
+        if (!autoFit) {
+          const cfg = { ...BASE_LAYOUT };
+          applyLabLayoutToNode(labEl, cfg, false);
+          return cfg;
+        }
+
+        const innerEl = labEl.querySelector('.a4-lab-inner');
+        if (!innerEl) return { ...BASE_LAYOUT };
+
+        const tiers = [
+          // Tier 1: Clean standard margins, largest readable code (14pt -> 10pt)
+          {
+            padY: 64, padX: 72,
+            titlePt: 18, problemPt: 14, problemMt: 12, problemLh: 1.32,
+            studentPt: 13.5, studentMt: 18, studentGap: 6,
+            codeMt: 20,
+            maxCodePt: 14, minCodePt: 10, maxLh: 1.28, minLh: 1.18
+          },
+          // Tier 2: Moderate compact margins (10.5pt -> 7.5pt)
+          {
+            padY: 46, padX: 54,
+            titlePt: 16, problemPt: 12.5, problemMt: 10, problemLh: 1.26,
+            studentPt: 12, studentMt: 12, studentGap: 4,
+            codeMt: 14,
+            maxCodePt: 10.5, minCodePt: 7.5, maxLh: 1.20, minLh: 1.13
+          },
+          // Tier 3: Ultra-compact margins for long programs (7.5pt -> 4.5pt)
+          {
+            padY: 32, padX: 40,
+            titlePt: 14, problemPt: 11, problemMt: 8, problemLh: 1.22,
+            studentPt: 10.5, studentMt: 8, studentGap: 3,
+            codeMt: 10,
+            maxCodePt: 7.5, minCodePt: 4.5, maxLh: 1.14, minLh: 1.07
+          }
+        ];
+
+        const makeCfg = (tier, codePt) => {
+          const span = Math.max(0.01, tier.maxCodePt - tier.minCodePt);
+          const ratio = Math.max(0, Math.min(1, (codePt - tier.minCodePt) / span));
+          const codeLh = Number((tier.minLh + ratio * (tier.maxLh - tier.minLh)).toFixed(3));
+          return {
+            padY: tier.padY,
+            padX: tier.padX,
+            titlePt: tier.titlePt,
+            problemPt: tier.problemPt,
+            problemMt: tier.problemMt,
+            problemLh: tier.problemLh,
+            studentPt: tier.studentPt,
+            studentMt: tier.studentMt,
+            studentGap: tier.studentGap,
+            codeMt: tier.codeMt,
+            codePt: Number(codePt.toFixed(2)),
+            codeLh,
+            scale: 1
+          };
+        };
+
+        const fits = (cfg) => {
+          applyLabLayoutToNode(labEl, cfg, true);
+          const availH = A4_H - cfg.padY * 2;
+          return innerEl.scrollHeight <= availH;
+        };
+
+        for (let t = 0; t < tiers.length; t++) {
+          const tier = tiers[t];
+
+          // Quick check at max font size of this tier
+          const maxCfg = makeCfg(tier, tier.maxCodePt);
+          if (fits(maxCfg)) {
+            return maxCfg;
+          }
+
+          // Check if the minimum font size of this tier fits
+          const minCfg = makeCfg(tier, tier.minCodePt);
+          if (fits(minCfg)) {
+            // Binary search for the largest fitting codePt in [minCodePt, maxCodePt]
+            let lo = tier.minCodePt;
+            let hi = tier.maxCodePt;
+            let bestCfg = minCfg;
+
+            for (let iter = 0; iter < 9; iter++) {
+              const mid = (lo + hi) / 2;
+              const testCfg = makeCfg(tier, mid);
+              if (fits(testCfg)) {
+                bestCfg = testCfg;
+                lo = mid;
+              } else {
+                hi = mid;
+              }
+            }
+
+            // Round down to nearest 0.25pt to ensure crisp rendering and safety margin
+            const snappedPt = Math.max(tier.minCodePt, Math.floor(bestCfg.codePt * 4) / 4);
+            const finalCfg = makeCfg(tier, snappedPt);
+            applyLabLayoutToNode(labEl, finalCfg, true);
+            return finalCfg;
+          }
+        }
+
+        // Tier 4 Fallback: Extremely long program — apply tightest tier + proportional scale
+        const tightCfg = makeCfg(tiers[tiers.length - 1], 4.5);
+        applyLabLayoutToNode(labEl, tightCfg, true);
+        const availH = A4_H - tightCfg.padY * 2;
+        const measuredH = innerEl.scrollHeight || availH;
+        if (measuredH > availH) {
+          tightCfg.scale = Math.max(0.35, Number(((availH / measuredH) * 0.99).toFixed(4)));
+          applyLabLayoutToNode(labEl, tightCfg, true);
+        }
+        return tightCfg;
+      }
+
+      function updateFitIndicators(cfg) {
+        const autoFit = el.chkAutoFit.checked;
+        const ptLabel = Number(cfg.codePt.toFixed(2)).toString() + 'pt';
+        if (autoFit) {
+          el.fitSizeBadge.textContent = cfg.scale < 0.999 ? `${ptLabel} scaled` : ptLabel;
+          el.fitSizeBadge.className = 'badge badge-emerald';
+          el.codeFontSummary.textContent = `Aptos ${ptLabel} (Auto-fit)`;
+          el.capLabMeta.textContent = `A4 \u00b7 1 Page \u00b7 ${ptLabel}`;
+        } else {
+          el.fitSizeBadge.textContent = 'Off';
+          el.fitSizeBadge.className = 'badge';
+          el.codeFontSummary.textContent = 'Aptos 14pt';
+          el.capLabMeta.textContent = 'A4 \u00b7 Auto Height \u00b7 14pt';
+        }
+      }
+
+      function fitLabSheetToOnePage() {
+        // If Lab Sheet is currently hidden (e.g. Web Output view), defer visual fit until visible
+        if (el.slotLab.classList.contains('is-hidden')) {
+          return;
+        }
+        const cfg = computeAndApplyFit(el.a4Lab);
+        state.fitMetrics = cfg;
+        updateFitIndicators(cfg);
+      }
+
+      // ============================================================
+      // STORAGE LOAD / SAVE
+      // ============================================================
+      function loadAll() {
+        // Preferences
+        try {
+          const p = JSON.parse(localStorage.getItem(KEYS.PREFS));
+          el.chkRemoveBlanks.checked = p && typeof p.removeBlanks === 'boolean' ? p.removeBlanks : DEFAULTS.prefs.removeBlanks;
+          el.chkAutoFit.checked = p && typeof p.autoFit === 'boolean' ? p.autoFit : DEFAULTS.prefs.autoFit;
+        } catch (e) {
+          el.chkRemoveBlanks.checked = DEFAULTS.prefs.removeBlanks;
+          el.chkAutoFit.checked = DEFAULTS.prefs.autoFit;
+        }
+
+        // Student details
+        try {
+          const s = JSON.parse(localStorage.getItem(KEYS.STUDENT));
+          el.studentName.value = (s && s.name) || DEFAULTS.student.name;
+          el.studentRoll.value = (s && s.roll) || DEFAULTS.student.roll;
+          el.studentClass.value = (s && s.classSec) || DEFAULTS.student.classSec;
+        } catch (e) {
+          el.studentName.value = DEFAULTS.student.name;
+          el.studentRoll.value = DEFAULTS.student.roll;
+          el.studentClass.value = DEFAULTS.student.classSec;
+        }
+
+        // Output settings
+        try {
+          const o = JSON.parse(localStorage.getItem(KEYS.OUTPUT));
+          el.basePath.value = (o && o.basePath) || DEFAULTS.output.basePath;
+          el.fileExt.value = (o && o.ext) || DEFAULTS.output.ext;
+          el.timeMode.value = (o && o.timeMode) || DEFAULTS.output.timeMode;
+          el.customTime.value = (o && o.customTime) || '';
+          el.pageLabel.value = (o && o.pageLabel) || DEFAULTS.output.pageLabel;
+        } catch (e) {
+          el.basePath.value = DEFAULTS.output.basePath;
+          el.fileExt.value = DEFAULTS.output.ext;
+          el.timeMode.value = DEFAULTS.output.timeMode;
+          el.customTime.value = '';
+          el.pageLabel.value = DEFAULTS.output.pageLabel;
+        }
+        el.customTimeWrap.style.display = el.timeMode.value === 'custom' ? 'block' : 'none';
+
+        // Draft
+        try {
+          const d = JSON.parse(localStorage.getItem(KEYS.DRAFT));
+          el.expNum.value = (d && d.expNum) || DEFAULTS.expNum;
+          el.problem.value = (d && d.problem !== undefined) ? d.problem : DEFAULTS.problem;
+          el.code.value = (d && d.code !== undefined) ? d.code : DEFAULTS.code;
+        } catch (e) {
+          el.expNum.value = DEFAULTS.expNum;
+          el.problem.value = DEFAULTS.problem;
+          el.code.value = DEFAULTS.code;
+        }
+
+        // History
+        try {
+          const h = JSON.parse(localStorage.getItem(KEYS.HISTORY));
+          state.history = Array.isArray(h) ? h : [];
+        } catch (e) {
+          state.history = [];
+        }
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(KEYS.PREFS, JSON.stringify({
+            removeBlanks: el.chkRemoveBlanks.checked,
+            autoFit: el.chkAutoFit.checked
+          }));
+        } catch (e) {}
+      }
+
+      function saveDraft() {
+        try {
+          localStorage.setItem(KEYS.DRAFT, JSON.stringify({
+            expNum: el.expNum.value,
+            problem: el.problem.value,
+            code: el.code.value
+          }));
+        } catch (e) {}
+      }
+
+      function saveStudent() {
+        try {
+          localStorage.setItem(KEYS.STUDENT, JSON.stringify({
+            name: el.studentName.value,
+            roll: el.studentRoll.value,
+            classSec: el.studentClass.value
+          }));
+        } catch (e) {}
+      }
+
+      function saveOutputSettings() {
+        try {
+          localStorage.setItem(KEYS.OUTPUT, JSON.stringify({
+            basePath: el.basePath.value,
+            ext: el.fileExt.value,
+            timeMode: el.timeMode.value,
+            customTime: el.customTime.value,
+            pageLabel: el.pageLabel.value
+          }));
+        } catch (e) {}
+      }
+
+      function saveHistory() {
+        try {
+          localStorage.setItem(KEYS.HISTORY, JSON.stringify(state.history));
+        } catch (e) {}
+      }
+
+      // ============================================================
+      // RENDER PREVIEW & SCALING
+      // ============================================================
+      function updatePreview() {
+        const meta = getMeta();
+        const rawCodeVal = el.code.value;
+        const cleaned = cleanProgramCode(rawCodeVal, el.chkRemoveBlanks.checked);
+
+        // Lab Sheet Preview
+        el.previewLabTitle.textContent = `Experiment : ${meta.expNum}`;
+        el.previewLabProblem.textContent = `Problem statement: ${el.problem.value}`;
+        el.previewStudentName.textContent = `Name \u2013 ${el.studentName.value}`;
+        el.previewStudentRoll.textContent = `Roll no  ${el.studentRoll.value}`;
+        el.previewStudentClass.textContent = `Class \u2013 ${el.studentClass.value}`;
+        el.previewLabCode.textContent = cleaned.text;
+
+        // Web Output Preview (renders raw HTML faithfully)
+        el.outHeaderTime.textContent = meta.timestamp;
+        el.outHeaderTitle.textContent = meta.title;
+        el.outFooterUrl.textContent = meta.url;
+        el.outFooterPage.textContent = meta.pageLabel;
+        el.browserRenderRoot.innerHTML = getSafeHtmlFragment(rawCodeVal);
+
+        // Toolbar / Captions
+        el.filenamePill.textContent = `${meta.labFilename} & ${meta.outputFilename}`;
+        el.capLabFile.textContent = meta.labFilename;
+        el.capOutputFile.textContent = meta.outputFilename;
+        el.studentSummary.textContent = `${el.studentName.value} \u00b7 ${el.studentRoll.value} \u00b7 ${el.studentClass.value}`;
+
+        // Line count & blank removal indicator
+        el.lineCount.textContent = `${cleaned.keptLines} ${cleaned.keptLines === 1 ? 'line' : 'lines'}`;
+        if (!el.chkRemoveBlanks.checked) {
+          el.blanksRemovedBadge.textContent = 'Off';
+          el.blanksRemovedBadge.className = 'badge';
+        } else if (cleaned.removedCount > 0) {
+          el.blanksRemovedBadge.textContent = `${cleaned.removedCount} removed`;
+          el.blanksRemovedBadge.className = 'badge badge-indigo';
+        } else {
+          el.blanksRemovedBadge.textContent = 'Clean';
+          el.blanksRemovedBadge.className = 'badge badge-emerald';
+        }
+
+        saveDraft();
+        fitLabSheetToOnePage();
+        applyZoom();
+      }
+
+      function setViewMode(mode) {
+        state.viewMode = mode;
+        el.viewBtns.forEach(btn => {
+          btn.classList.toggle('is-active', btn.dataset.view === mode);
+        });
+        el.slotLab.classList.toggle('is-hidden', mode === 'output');
+        el.slotOutput.classList.toggle('is-hidden', mode === 'lab');
+        fitLabSheetToOnePage();
+        applyZoom();
+      }
+
+      function applyZoom() {
+        const labH = el.chkAutoFit.checked ? A4_H : Math.max(A4_H, el.a4Lab.offsetHeight || A4_H);
+        const outH = A4_H;
+        const availW = Math.max(260, el.viewport.clientWidth - 48);
+
+        let scale = 1;
+        if (state.zoomMode === 'fit') {
+          if (state.viewMode === 'both') {
+            scale = Math.min(0.85, Math.max(0.28, (availW - 24) / (A4_W * 2)));
+          } else {
+            scale = Math.min(1, Math.max(0.32, availW / A4_W));
+          }
+        } else {
+          scale = parseFloat(state.zoomMode) || 1;
+        }
+
+        el.a4Lab.style.transform = `scale(${scale})`;
+        el.scaleLab.style.width = `${Math.round(A4_W * scale)}px`;
+        el.scaleLab.style.height = `${Math.round(labH * scale)}px`;
+
+        el.a4Output.style.transform = `scale(${scale})`;
+        el.scaleOutput.style.width = `${Math.round(A4_W * scale)}px`;
+        el.scaleOutput.style.height = `${Math.round(outH * scale)}px`;
+      }
+
+      // ============================================================
+      // HISTORY UI
+      // ============================================================
+      function renderHistory() {
+        el.historyCount.textContent = state.history.length;
+        el.historyList.innerHTML = '';
+
+        if (!state.history.length) {
+          const p = document.createElement('p');
+          p.className = 'history-empty';
+          p.textContent = 'No saved experiments yet. Click "Save Current" to store one.';
+          el.historyList.appendChild(p);
+          return;
+        }
+
+        state.history.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'history-item';
+
+          const loadBtn = document.createElement('button');
+          loadBtn.type = 'button';
+          loadBtn.className = 'history-load-btn';
+          loadBtn.innerHTML = `
+            <span class="history-exp">Experiment ${escapeHtml(item.expNum)}</span>
+            <span class="history-prob">${escapeHtml(item.problem || 'No problem statement')}</span>
+          `;
+          loadBtn.addEventListener('click', () => {
+            el.expNum.value = item.expNum;
+            el.problem.value = item.problem;
+            el.code.value = item.code;
+            updatePreview();
+            showToast(`Loaded Experiment ${item.expNum}`);
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'history-del-btn';
+          delBtn.title = `Delete Experiment ${item.expNum}`;
+          delBtn.innerHTML = `<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>`;
+          delBtn.addEventListener('click', () => {
+            state.history = state.history.filter(x => x.id !== item.id);
+            saveHistory();
+            renderHistory();
+            showToast(`Deleted Experiment ${item.expNum}`);
+          });
+
+          row.appendChild(loadBtn);
+          row.appendChild(delBtn);
+          el.historyList.appendChild(row);
+        });
+      }
+
+      function saveCurrentExperiment() {
+        const expNum = el.expNum.value.trim() || '1';
+        const entry = {
+          id: Date.now().toString(),
+          expNum,
+          problem: el.problem.value,
+          code: el.code.value
+        };
+        const idx = state.history.findIndex(item => item.expNum === expNum);
+        if (idx >= 0) {
+          state.history[idx] = entry;
+        } else {
+          state.history.unshift(entry);
+        }
+        state.history = state.history.slice(0, 30);
+        saveHistory();
+        renderHistory();
+        showToast(`Saved Experiment ${expNum} to history!`, 'success');
+      }
+
+      // ============================================================
+      // PDF EXPORTS (OFFSCREEN UNSCALED CLONE)
+      // ============================================================
+      async function exportNodeToPdf(sourceEl, filename, multiPage, isLabSheet = false) {
+        if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') {
+          showToast('PDF libraries unavailable \u2014 opening Print dialog instead.', 'error');
+          window.print();
+          return false;
+        }
+
+        const clone = sourceEl.cloneNode(true);
+        clone.style.position = 'fixed';
+        clone.style.left = '-9999px';
+        clone.style.top = '0';
+        clone.style.transform = 'none';
+        clone.style.boxShadow = 'none';
+        clone.style.margin = '0';
+        document.body.appendChild(clone);
+
+        try {
+          if (isLabSheet) {
+            const cfg = computeAndApplyFit(clone);
+            state.fitMetrics = cfg;
+            updateFitIndicators(cfg);
+          }
+
+          const canvas = await html2canvas(clone, {
+            scale: 2,
+            useCORS: true,
+            backgroundColor: '#ffffff',
+            logging: false,
+            width: A4_W,
+            height: multiPage ? clone.scrollHeight : A4_H
+          });
+
+          const { jsPDF } = window.jspdf;
+          const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+          const pageW = 210;
+          const pageH = 297;
+          const imgW = pageW;
+          const imgH = (canvas.height * imgW) / canvas.width;
+          const imgData = canvas.toDataURL('image/jpeg', 0.98);
+
+          if (!multiPage || imgH <= pageH + 1) {
+            pdf.addImage(imgData, 'JPEG', 0, 0, imgW, Math.min(imgH, pageH));
+          } else {
+            let left = imgH;
+            let pos = 0;
+            pdf.addImage(imgData, 'JPEG', 0, pos, imgW, imgH);
+            left -= pageH;
+            while (left > 1) {
+              pos -= pageH;
+              pdf.addPage();
+              pdf.addImage(imgData, 'JPEG', 0, pos, imgW, imgH);
+              left -= pageH;
+            }
+          }
+
+          pdf.save(filename);
+          return true;
+        } finally {
+          clone.remove();
+        }
+      }
+
+      async function handleLabPdf() {
+        const meta = getMeta();
+        el.btnLabPdf.disabled = true;
+        try {
+          const multiPage = !el.chkAutoFit.checked;
+          const ok = await exportNodeToPdf(el.a4Lab, meta.labFilename, multiPage, true);
+          if (ok) showToast(`Downloaded ${meta.labFilename}`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Lab PDF export failed.', 'error');
+        } finally {
+          el.btnLabPdf.disabled = false;
+        }
+      }
+
+      async function handleOutputPdf() {
+        const meta = getMeta();
+        el.btnOutputPdf.disabled = true;
+        try {
+          const ok = await exportNodeToPdf(el.a4Output, meta.outputFilename, false, false);
+          if (ok) showToast(`Downloaded ${meta.outputFilename}`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Output PDF export failed.', 'error');
+        } finally {
+          el.btnOutputPdf.disabled = false;
+        }
+      }
+
+      async function handleBothPdfs() {
+        const meta = getMeta();
+        el.btnBothPdf.disabled = true;
+        const origText = el.btnBothPdf.querySelector('span').textContent;
+        el.btnBothPdf.querySelector('span').textContent = 'Generating...';
+        showToast('Generating both PDFs...');
+        try {
+          const multiPage = !el.chkAutoFit.checked;
+          const ok1 = await exportNodeToPdf(el.a4Lab, meta.labFilename, multiPage, true);
+          await new Promise(r => setTimeout(r, 400));
+          const ok2 = await exportNodeToPdf(el.a4Output, meta.outputFilename, false, false);
+          if (ok1 && ok2) {
+            showToast(`Downloaded ${meta.labFilename} & ${meta.outputFilename}`, 'success');
+          }
+        } catch (err) {
+          console.error(err);
+          showToast('Error generating PDFs.', 'error');
+        } finally {
+          el.btnBothPdf.disabled = false;
+          el.btnBothPdf.querySelector('span').textContent = origText;
+        }
+      }
+
+      // ============================================================
+      // WORD (.DOC) EXPORT
+      // ============================================================
+      function ensureLatestFitMetrics() {
+        if (!el.slotLab.classList.contains('is-hidden')) {
+          fitLabSheetToOnePage();
+          return state.fitMetrics;
+        }
+        const clone = el.a4Lab.cloneNode(true);
+        clone.style.position = 'fixed';
+        clone.style.left = '-9999px';
+        clone.style.top = '0';
+        clone.style.transform = 'none';
+        document.body.appendChild(clone);
+        try {
+          const cfg = computeAndApplyFit(clone);
+          state.fitMetrics = cfg;
+          return cfg;
+        } finally {
+          clone.remove();
+        }
+      }
+
+      function handleWordExport() {
+        try {
+          const meta = getMeta();
+          const cfg = ensureLatestFitMetrics();
+          const pxToPt = (px) => (px * 0.75).toFixed(1);
+          const pxToMm = (px) => ((px / 96) * 25.4).toFixed(1);
+          const effectiveScale = cfg.scale || 1;
+          const docFilename = `Experiment_${sanitizeFilename(meta.expNum, '1')}.doc`;
+          const cleaned = cleanProgramCode(el.code.value, el.chkRemoveBlanks.checked);
+          const codeHtml = escapeHtml(cleaned.text)
+            .replace(/  /g, ' &nbsp;')
+            .replace(/\n/g, '<br/>');
+
+          const codePt = (cfg.codePt * effectiveScale).toFixed(2);
+          const codeLhPt = (cfg.codePt * cfg.codeLh * effectiveScale).toFixed(2);
+          const titlePt = (cfg.titlePt * effectiveScale).toFixed(1);
+          const problemPt = (cfg.problemPt * effectiveScale).toFixed(1);
+          const studentPt = (cfg.studentPt * effectiveScale).toFixed(1);
+          const marginYmm = pxToMm(cfg.padY);
+          const marginXmm = pxToMm(cfg.padX);
+
+          const wordDoc = `
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta charset="utf-8" />
+  <title>Experiment : ${escapeHtml(meta.expNum)}</title>
+  <style>
+    @page Section1 { size: 210mm 297mm; margin: ${marginYmm}mm ${marginXmm}mm; }
+    div.Section1 { page: Section1; }
+    body { background: #fff; color: #000; margin: 0; padding: 0; }
+    .title { font-family: "Times New Roman", Times, serif; font-size: ${titlePt}pt; font-weight: bold; text-align: center; margin: 0 0 ${pxToPt(cfg.problemMt)}pt 0; }
+    .problem { font-family: "Calibri", sans-serif; font-size: ${problemPt}pt; font-weight: bold; line-height: ${cfg.problemLh}; margin: 0 0 ${pxToPt(cfg.studentMt)}pt 0; }
+    .student { font-family: "Calibri", sans-serif; font-size: ${studentPt}pt; line-height: 1.22; margin: 0 0 ${pxToPt(cfg.studentGap)}pt 0; }
+    .student-last { font-family: "Calibri", sans-serif; font-size: ${studentPt}pt; line-height: 1.22; margin: 0 0 ${pxToPt(cfg.codeMt)}pt 0; }
+    .code { font-family: "Aptos", "Calibri", sans-serif; font-size: ${codePt}pt; line-height: ${codeLhPt}pt; margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="Section1">
+    <p class="title"><b>Experiment : ${escapeHtml(meta.expNum)}</b></p>
+    <p class="problem"><b>Problem statement: ${escapeHtml(el.problem.value)}</b></p>
+    <p class="student">Name &ndash; ${escapeHtml(el.studentName.value)}</p>
+    <p class="student">Roll no &nbsp;${escapeHtml(el.studentRoll.value)}</p>
+    <p class="student-last">Class &ndash; ${escapeHtml(el.studentClass.value)}</p>
+    <p class="code">${codeHtml}</p>
+  </div>
+</body>
+</html>`;
+
+          const blob = new Blob(['\ufeff', wordDoc], { type: 'application/msword;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = docFilename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast(`Downloaded ${docFilename}`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Word export failed.', 'error');
+        }
+      }
+
+      // ============================================================
+      // OPEN IN BROWSER TAB
+      // ============================================================
+      el.btnOpenTab.addEventListener('click', () => {
+        const html = el.code.value || '<html><body></body></html>';
+        const win = window.open('', '_blank');
+        if (!win) {
+          showToast('Popup blocked \u2014 allow popups to open preview tab.', 'error');
+          return;
+        }
+        win.document.open();
+        win.document.write(html);
+        win.document.close();
+      });
+
+      // ============================================================
+      // EVENT LISTENERS
+      // ============================================================
+      el.btnDecExp.addEventListener('click', () => {
+        el.expNum.value = Math.max(1, (parseInt(el.expNum.value, 10) || 1) - 1);
+        updatePreview();
+      });
+
+      el.btnIncExp.addEventListener('click', () => {
+        el.expNum.value = (parseInt(el.expNum.value, 10) || 0) + 1;
+        updatePreview();
+      });
+
+      el.expNum.addEventListener('input', updatePreview);
+      el.problem.addEventListener('input', updatePreview);
+      el.code.addEventListener('input', updatePreview);
+
+      el.chkRemoveBlanks.addEventListener('change', () => {
+        savePrefs();
+        updatePreview();
+      });
+
+      el.chkAutoFit.addEventListener('change', () => {
+        savePrefs();
+        updatePreview();
+      });
+
+      // Tab inserts 2 spaces in code editor
+      el.code.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          const start = el.code.selectionStart;
+          const end = el.code.selectionEnd;
+          el.code.value = el.code.value.slice(0, start) + '  ' + el.code.value.slice(end);
+          el.code.selectionStart = el.code.selectionEnd = start + 2;
+          updatePreview();
+        }
+      });
+
+      el.btnSample.addEventListener('click', () => {
+        el.expNum.value = DEFAULTS.expNum;
+        el.problem.value = DEFAULTS.problem;
+        el.code.value = DEFAULTS.code;
+        updatePreview();
+        showToast('Sample Experiment 1 loaded.');
+      });
+
+      el.btnPaste.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const text = await navigator.clipboard.readText();
+            if (text) {
+              el.code.value = text;
+              updatePreview();
+              showToast('Code pasted from clipboard!', 'success');
+              return;
+            }
+          }
+          showToast('Press Ctrl+V to paste directly into the editor.');
+          el.code.focus();
+        } catch (err) {
+          showToast('Clipboard blocked \u2014 press Ctrl+V to paste.');
+          el.code.focus();
+        }
+      });
+
+      el.btnClear.addEventListener('click', () => {
+        el.code.value = '';
+        updatePreview();
+        el.code.focus();
+        showToast('Code cleared.');
+      });
+
+      // Collapsible toggles
+      el.toggleStudentCard.addEventListener('click', () => {
+        const open = el.cardStudent.classList.toggle('is-open');
+        el.toggleStudentCard.setAttribute('aria-expanded', String(open));
+      });
+
+      el.toggleOutputCard.addEventListener('click', () => {
+        const open = el.cardOutput.classList.toggle('is-open');
+        el.toggleOutputCard.setAttribute('aria-expanded', String(open));
+      });
+
+      // Student lock toggle
+      function setStudentLock(locked) {
+        state.studentLocked = locked;
+        el.studentName.disabled = locked;
+        el.studentRoll.disabled = locked;
+        el.studentClass.disabled = locked;
+        el.btnToggleLock.textContent = locked ? 'Unlock to Edit' : 'Lock Details';
+        el.studentStatusBadge.textContent = locked ? 'LOCKED' : 'UNLOCKED';
+        el.studentStatusBadge.className = locked ? 'badge badge-emerald' : 'badge badge-amber';
+      }
+
+      el.btnToggleLock.addEventListener('click', () => {
+        setStudentLock(!state.studentLocked);
+        if (state.studentLocked) {
+          saveStudent();
+          showToast('Student details locked & saved.', 'success');
+        }
+      });
+
+      el.btnResetStudent.addEventListener('click', () => {
+        el.studentName.value = DEFAULTS.student.name;
+        el.studentRoll.value = DEFAULTS.student.roll;
+        el.studentClass.value = DEFAULTS.student.classSec;
+        saveStudent();
+        updatePreview();
+        showToast('Student details reset to default.');
+      });
+
+      [el.studentName, el.studentRoll, el.studentClass].forEach(inp => {
+        inp.addEventListener('input', () => {
+          saveStudent();
+          updatePreview();
+        });
+      });
+
+      // Output settings listeners
+      el.timeMode.addEventListener('change', () => {
+        el.customTimeWrap.style.display = el.timeMode.value === 'custom' ? 'block' : 'none';
+        saveOutputSettings();
+        updatePreview();
+      });
+
+      [el.basePath, el.fileExt, el.pageLabel, el.customTime].forEach(inp => {
+        inp.addEventListener('input', () => {
+          saveOutputSettings();
+          updatePreview();
+        });
+      });
+
+      // History buttons
+      el.btnNewExp.addEventListener('click', () => {
+        el.expNum.value = (parseInt(el.expNum.value, 10) || 0) + 1;
+        el.problem.value = '';
+        el.code.value = '';
+        updatePreview();
+        el.problem.focus();
+        showToast(`Started Experiment ${el.expNum.value}`);
+      });
+
+      el.btnSave.addEventListener('click', saveCurrentExperiment);
+      el.btnSaveCurrent.addEventListener('click', saveCurrentExperiment);
+
+      // View & Zoom controls
+      el.viewBtns.forEach(btn => {
+        btn.addEventListener('click', () => setViewMode(btn.dataset.view));
+      });
+
+      el.zoomBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.zoomMode = btn.dataset.zoom;
+          el.zoomBtns.forEach(b => b.classList.toggle('is-active', b === btn));
+          applyZoom();
+        });
+      });
+
+      window.addEventListener('resize', applyZoom);
+
+      // Exports
+      el.btnWord.addEventListener('click', handleWordExport);
+      el.btnPrint.addEventListener('click', () => {
+        fitLabSheetToOnePage();
+        window.print();
+      });
+      el.btnLabPdf.addEventListener('click', handleLabPdf);
+      el.btnOutputPdf.addEventListener('click', handleOutputPdf);
+      el.btnBothPdf.addEventListener('click', handleBothPdfs);
+
+      // Re-fit once web fonts finish loading
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          fitLabSheetToOnePage();
+          applyZoom();
+        });
+      }
+
+      // ============================================================
+      // INIT
+      // ============================================================
+      loadAll();
+      setStudentLock(true);
+      renderHistory();
+      setViewMode('lab');
+      updatePreview();
+    })();
+  </script>
+</body>
+</html>
